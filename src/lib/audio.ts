@@ -13,14 +13,19 @@ export const audio = {
 
   unlock() {
     if (this.unlocked) return;
-    const AC = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = audio.muted() ? 0 : audio.volume();
-    master.connect(ctx.destination);
-    ctx.resume();
-    this.unlocked = true;
+    try {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = audio.muted() ? 0 : audio.volume();
+      master.connect(ctx.destination);
+      void ctx.resume().catch((error: unknown) => console.warn("[MZK] Audio resume blocked:", error));
+      this.unlocked = true;
+    } catch (error) {
+      this.unlocked = false;
+      console.warn("[MZK] Audio is unavailable; continuing silently:", error);
+    }
   },
 
   volume() {
