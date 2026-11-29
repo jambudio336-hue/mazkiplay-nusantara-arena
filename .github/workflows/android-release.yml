@@ -18,6 +18,20 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+      - name: Prepare compressed splash artwork and app icon
+        run: |
+          mkdir -p public/docs/art public/icons
+          if [ -f docs/art/keyart.png ]; then
+            convert docs/art/keyart.png -resize 540x960^ -gravity center -extent 540x960 -colors 128 -strip -define png:compression-level=9 public/docs/art/keyart.png
+          else
+            convert iiccoon.png -resize 540x960^ -gravity center -extent 540x960 -colors 128 -strip -define png:compression-level=9 public/docs/art/keyart.png
+          fi
+          convert iiccoon.png -resize 512x512 -strip -define png:compression-level=9 public/icons/icon-512.png
+          echo "Splash artwork size: $(stat -c%s public/docs/art/keyart.png) bytes"
       - name: Install Node dependencies
         run: npm install --no-audit --no-fund
       - name: Build web game
@@ -29,18 +43,18 @@ jobs:
           rm -rf android
           npx cap add android
           cp -R /tmp/mzk-res/. android/app/src/main/res/
-      - name: Configure landscape, splash and launcher icon
+      - name: Configure landscape, splash, microphone permission and launcher icon
         run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
           mkdir -p android/app/src/main/res/drawable
-          convert iiccoon.png -resize 512x512 -strip -define png:compression-level=9 android/app/src/main/res/drawable/splash_logo.png
+          convert public/docs/art/keyart.png -resize 512x910 -strip -define png:compression-level=9 android/app/src/main/res/drawable/splash_logo.png
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
           p=Path("android/app/src/main/AndroidManifest.xml")
           tree=ET.parse(p); root=tree.getroot()
           ns="{http://schemas.android.com/apk/res/android}"
+          for permission in ("android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"):
+              ET.SubElement(root, "uses-permission", {ns+"name": permission})
           app=root.find("application")
           app.set(ns+"usesCleartextTraffic","false")
           for activity in app.findall("activity"):
@@ -66,3 +80,18 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+  deploy-netlify:
+    if: github.ref == 'refs/heads/main' && secrets.NETLIFY_AUTH_TOKEN != '' && secrets.NETLIFY_SITE_ID != ''
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx --yes netlify-cli deploy --prod --dir=dist --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
