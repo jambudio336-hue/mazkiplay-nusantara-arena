@@ -92,15 +92,46 @@ jobs:
       - name: Sync Capacitor Android
         run: |
           npx cap sync android
-          # Capacitor/plugin sync can recreate splash.png; retain the XML launch drawable only.
+          # Keep the XML launch drawable only.
           rm -f android/app/src/main/res/drawable/splash.png
+          # Android 8+ prefers adaptive icon XML over the PNGs. Remove generated
+          # template adaptive icons so the root iiccoon.png raster icon is used.
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          # Capacitor's generated manifest must reference the launcher resources.
+          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
+          # Bump version and make the produced APK identifiable.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/build.gradle")
+          s=p.read_text()
+          import re
+          s,n=re.subn(r'versionCode\\s+\\d+', 'versionCode 2', s, count=1)
+          s,m=re.subn(r'versionName\\s+"[^"]+"', 'versionName "0.2.2"', s, count=1)
+          if not n or not m:
+              raise SystemExit("Could not set Android versionCode/versionName")
+          p.write_text(s)
+          PY
       - name: Build installable debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew --no-daemon clean assembleDebug
+      - name: Verify APK package, signature and launcher icon
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -q "package: name='id.mazkiplay.nusantara'" /tmp/apk-badging.txt
+          grep -q "application-icon-160:" /tmp/apk-badging.txt
+          echo "APK SHA256:"
+          sha256sum "$APK"
+      - name: Rename APK for direct installation
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Nusantara-Arena-v0.2.2-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mazkiplay-nusantara-arena-0.2.1-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Nusantara-Arena-v0.2.2-debug
+          path: Nusantara-Arena-v0.2.2-debug.apk
           if-no-files-found: error
           retention-days: 30
   deploy-netlify:
