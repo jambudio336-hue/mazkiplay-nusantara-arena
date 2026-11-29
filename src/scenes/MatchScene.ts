@@ -66,7 +66,8 @@ export class MatchScene extends Phaser.Scene {
     this.lanRoom = data.lanRoom as LanRoom | undefined;
     const localTeam = this.lanRoom?.host === false ? 1 : 0;
     this.me = this.spawnHero(hero, localTeam, localTeam === 0 ? 250 : W - 250, localTeam === 0 ? H - 250 : 250, false);
-    this.spawnBots(data.botSlots);\n    if (this.lanRoom) this.setupLan();
+    this.spawnBots(data.botSlots);
+    if (this.lanRoom) this.setupLan();
 
     this.cameras.main.startFollow(this.me.g, true, 0.12, 0.12);
     this.cameras.main.zoom = 1;
@@ -90,7 +91,9 @@ export class MatchScene extends Phaser.Scene {
     this.time.delayedCall(900, () => announce("welcome"));
 
     this.events.once("shutdown", () => {
-      this.room?.leave();\n      this.lanRoom?.close();\n      this.lanRoom = undefined;
+      this.room?.leave();
+      this.lanRoom?.close();
+      this.lanRoom = undefined;
       this.room = undefined;
       this.remoteSprites.forEach((c) => c.destroy());
       this.remoteSprites.clear();
@@ -259,7 +262,9 @@ export class MatchScene extends Phaser.Scene {
 
   private nearestEnemy(x: number, y: number, team: number, range: number) {
     let best: Unit | null = null, bd = range;
-    if (this.lanRoom) this.lanRoom.send({ type: "state", playerId: this.lanRoom.playerId, heroId: this.me.hero!.id, x: this.me.g.x, y: this.me.g.y, hp: this.me.hp });\n\n    for (const u of this.units) {
+    if (this.lanRoom) this.lanRoom.send({ type: "state", playerId: this.lanRoom.playerId, heroId: this.me.hero!.id, x: this.me.g.x, y: this.me.g.y, hp: this.me.hp });
+
+    for (const u of this.units) {
       if (u.team === team || u.hp <= 0) continue;
       const d = Phaser.Math.Distance.Between(x, y, u.g.x, u.g.y);
       if (d < bd) { bd = d; best = u; }
