@@ -4,6 +4,9 @@ import { LobbyScene } from "./scenes/LobbyScene";
 import { HeroSelectScene } from "./scenes/HeroSelectScene";
 import { MatchScene } from "./scenes/MatchScene";
 import { ResultScene } from "./scenes/ResultScene";
+import { ShopScene } from "./scenes/ShopScene";
+import { GachaScene } from "./scenes/GachaScene";
+import { BoardScene } from "./scenes/BoardScene";
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -11,5 +14,5 @@ new Phaser.Game({
   backgroundColor: "#0b1116",
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { debug: false } },
-  scene: [BootScene, LobbyScene, HeroSelectScene, MatchScene, ResultScene],
+  scene: [BootScene, LobbyScene, HeroSelectScene, MatchScene, ResultScene, ShopScene, GachaScene, BoardScene],
 });
