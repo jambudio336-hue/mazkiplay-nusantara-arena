@@ -28,6 +28,6 @@ export class HeroSelectScene extends Phaser.Scene {
       card.on("pointerdown",()=>{ audio.unlock();audio.sfx("tap"); if(!unlocked){this.add.text(w/2,h-65,"Hero terkunci. Beli dahulu di SHOP HERO.",{fontSize:"14px",color:"#e8b24a"}).setOrigin(0.5);return;} this.picked=i;announceHero(hero.name);card.setStrokeStyle(3,0xe8b24a); });
       if(i===0)card.setStrokeStyle(3,0xe8b24a);
     });
-    this.add.text(w/2,h-30,"MULAI MATCH",{fontSize:"19px",color:"#0b1116",backgroundColor:"#e8b24a",padding:{x:30,y:12}}).setOrigin(0.5).setInteractive().on("pointerdown",()=>{audio.sfx("cast");this.scene.start("Match",{heroId:HEROES[this.picked].id,offline:!!data?.offline});});
+    this.add.text(w/2,h-30,"MULAI MATCH",{fontSize:"19px",color:"#0b1116",backgroundColor:"#e8b24a",padding:{x:30,y:12}}).setOrigin(0.5).setInteractive().on("pointerdown",()=>{audio.sfx("cast");this.scene.start("Match",{heroId:HEROES[this.picked].id,offline:!!data?.offline,lanRoom:data?.lanRoom});});
   }
 }
