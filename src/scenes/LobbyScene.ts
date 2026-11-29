@@ -17,7 +17,8 @@ export class LobbyScene extends Phaser.Scene {
     this.add.text(w / 2, h * 0.18, "MAZKIplay", { fontSize: "52px", color: "#e8b24a", fontStyle: "bold" }).setOrigin(0.5);
     this.add.text(w / 2, h * 0.25, "NUSANTARA ARENA", { fontSize: "16px", color: "#7f9aa8" }).setOrigin(0.5);
 
-    const p = await profile();
+    let p = null;
+    try { p = await profile(); } catch (error) { console.warn("[MZK] Profile unavailable; continuing offline:", error); }
     const local = getLocalProgress();
     this.add.text(20, 18, p ? `${p.username} · Coin ${p.coins} · Diamond ${p.diamonds}` : `OFFLINE · COIN ${local.coins} · ${local.wins}/${local.matches} MENANG`, { fontSize: "13px", color: "#e8b24a" });
 
@@ -42,8 +43,7 @@ export class LobbyScene extends Phaser.Scene {
     btn(h * 0.82, "GACHA PUSAKA", () => this.scene.launch("Gacha"));
     btn(h * 0.91, "LEADERBOARD", () => this.scene.launch("Board"));
 
-    audio.unlock();
-    audio.startMusic();
+    // Audio is unlocked only after the player taps the screen.
     announce("welcome", true);
   }
 
