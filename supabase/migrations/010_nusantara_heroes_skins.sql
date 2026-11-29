@@ -35,3 +35,20 @@ insert into hero_skins(id,hero_id,name,tier,price_coin,rarity,description) value
 ('gajah-mada-mahapati','gajah-mada','Mahapatih Wilwatikta','coin',22000,'Rare','Busana kebesaran Majapahit.'),
 ('mazkiplay-cosmic','mazkiplay','Cosmic Overlord','premium',0,'Legendary','Skin premium eksklusif.')
 on conflict(id) do update set hero_id=excluded.hero_id,name=excluded.name,tier=excluded.tier,price_coin=excluded.price_coin,rarity=excluded.rarity,description=excluded.description;
+create or replace function buy_skin_transaction(p_user uuid,p_skin text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_skin hero_skins%rowtype; v_coins bigint;
+begin
+ select * into v_skin from hero_skins where id=p_skin;
+ if not found then return jsonb_build_object('ok',false,'reason','not_found'); end if;
+ if v_skin.tier='premium' then return jsonb_build_object('ok',false,'reason','premium_unavailable'); end if;
+ if exists(select 1 from skin_owned where user_id=p_user and skin_id=p_skin) then return jsonb_build_object('ok',false,'reason','owned'); end if;
+ select coins into v_coins from profiles where id=p_user for update;
+ if not found then return jsonb_build_object('ok',false,'reason','profile_missing'); end if;
+ if v_skin.tier='coin' and v_coins<v_skin.price_coin then return jsonb_build_object('ok',false,'reason','poor'); end if;
+ if v_skin.tier='coin' then update profiles set coins=coins-v_skin.price_coin where id=p_user; end if;
+ insert into skin_owned(user_id,skin_id) values(p_user,p_skin) on conflict do nothing;
+ return jsonb_build_object('ok',true,'skinId',p_skin,'spent',case when v_skin.tier='coin' then v_skin.price_coin else 0 end);
+end $$;
+revoke all on function buy_skin_transaction(uuid,text) from public,anon,authenticated;
+grant execute on function buy_skin_transaction(uuid,text) to service_role;
