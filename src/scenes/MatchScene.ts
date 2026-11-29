@@ -267,13 +267,11 @@ export class MatchScene extends Phaser.Scene {
   private syncRemotes() {
     if (!this.room) return;
     for (const [id, r] of this.room.remotes) {
-      let c = this.remoteSprites.get(id);
-      if (!c) {
-        c = this.makeUnit(r.x, r.y, 1, 18, 0x6fa8d0).g;
-        this.remoteSprites.set(id, c);
-      }
-      c.setAlpha(Phaser.Math.Clamp(r.hp / byId(r.hero).hp, 0.25, 1));
-      this.tweens.add({ targets: c, x: r.x, y: r.y, duration: 90 });
+      const existing = this.remoteSprites.get(id);
+      const sprite = existing ?? this.makeUnit(r.x, r.y, 1, 18, 0x6fa8d0).g;
+      if (!existing) this.remoteSprites.set(id, sprite);
+      sprite.setAlpha(Phaser.Math.Clamp(r.hp / byId(r.hero).hp, 0.25, 1));
+      this.tweens.add({ targets: sprite, x: r.x, y: r.y, duration: 90 });
     }
     for (const [id, c] of [...this.remoteSprites.entries()]) {
       if (!this.room.remotes.has(id)) { c.destroy(); this.remoteSprites.delete(id); }
