@@ -8,6 +8,7 @@ import { audio } from "../lib/audio";
 import { announce } from "../lib/announcer";
 import { getLocalSkillLevel } from "../lib/localProgress";
 import { LanRoom } from "../lib/lanRoom";
+import { createSafeId } from "../lib/ids";
 
 interface Unit {
   g: Phaser.GameObjects.Container;
@@ -38,7 +39,7 @@ export class MatchScene extends Phaser.Scene {
   private matchId: string | null = null;
   private skillLevels: number[] = [0, 0, 0];
 
-  private meId = crypto.randomUUID();
+  private meId = createSafeId();
   private room?: Room;
   private lanRoom?: LanRoom;
   private lanRemote?: Unit;
