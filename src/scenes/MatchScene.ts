@@ -34,6 +34,7 @@ export class MatchScene extends Phaser.Scene {
   private firstBlood = false;
   private lowWarn = 0;
   private matchId: string | null = null;
+  private skillLevels: number[] = [0, 0, 0];
 
   private meId = crypto.randomUUID();
   private room?: Room;
@@ -44,6 +45,7 @@ export class MatchScene extends Phaser.Scene {
 
   create(data: any) {
     const hero = byId(data.heroId);
+    void this.loadSkillUpgrades(hero.id);
     this.physics.world.setBounds(0, 0, W, H);
     this.cameras.main.setBounds(0, 0, W, H);
     this.add.rectangle(W / 2, H / 2, W, H, 0x12241c);
@@ -176,28 +178,47 @@ export class MatchScene extends Phaser.Scene {
     });
   }
 
+  private async loadSkillUpgrades(heroId: string) {
+    if (!sb) return;
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) return;
+    const { data } = await sb.from("hero_skill_upgrades").select("skill_slot,level").eq("user_id", user.id).eq("hero_id", heroId);
+    (data ?? []).forEach((row: any) => { if (row.skill_slot >= 0 && row.skill_slot <= 2) this.skillLevels[row.skill_slot] = row.level; });
+  }
+
   private cast(i: number) {
     if (this.over || !this.me.hero) return;
     const sk = this.me.hero.skills[i];
+    const level = this.skillLevels[i] ?? 0;
+    const power = Math.round(sk.power * (1 + level * 0.15) + this.me.atk * 0.25);
     const dir = this.stick.lengthSq() > 0 ? this.stick.clone().normalize() : new Phaser.Math.Vector2(1, 0);
     const p = this.me.g;
     audio.sfx("cast");
 
     if (sk.type === "dash") this.moveBy(this.me, dir.x * sk.range, dir.y * sk.range);
-    if (sk.type === "heal") { this.me.hp = Math.min(this.me.maxHp, this.me.hp + sk.power); return; }
-    if (sk.type === "buff") { this.me.atk += sk.power; return; }
-
-    const target = this.nearestEnemy(p.x + dir.x * 100, p.y + dir.y * 100, this.me.team, sk.range);
-    if (target) {
-      this.damage(target, sk.power);
-      if (this.room) {
-        const tid = [...this.remoteSprites.entries()].find(([, c]) => c === target.g)?.[0];
-        if (tid) this.room.sendHit(tid, sk.power);
-      }
+    if (sk.type === "heal") { this.me.hp = Math.min(this.me.maxHp, this.me.hp + power); return; }
+    if (sk.type === "buff") {
+      const bonus = power;
+      this.me.atk += bonus;
+      this.time.delayedCall(6000, () => { if (this.me?.atk) this.me.atk = Math.max(this.me.hero?.atk ?? 0, this.me.atk - bonus); });
+      return;
     }
 
-    const ring = this.add.circle(p.x, p.y, sk.radius || 26, 0xe8b24a, 0.35).setDepth(20);
-    this.tweens.add({ targets: ring, alpha: 0, scale: 2, duration: 260, onComplete: () => ring.destroy() });
+    const cx = p.x + dir.x * Math.min(100, sk.range * 0.35);
+    const cy = p.y + dir.y * Math.min(100, sk.range * 0.35);
+    const targets = sk.radius > 0
+      ? this.units.filter(u => u.team !== this.me.team && u.hp > 0 && Phaser.Math.Distance.Between(cx, cy, u.g.x, u.g.y) <= Math.max(sk.radius, 55))
+      : [this.nearestEnemy(p.x + dir.x * 100, p.y + dir.y * 100, this.me.team, sk.range)].filter(Boolean) as Unit[];
+    targets.forEach(target => {
+      this.damage(target, power);
+      if (this.room) {
+        const tid = [...this.remoteSprites.entries()].find(([, sprite]) => sprite === target.g)?.[0];
+        if (tid) this.room!.sendHit(tid, power);
+      }
+    });
+
+    const ring = this.add.circle(cx, cy, sk.radius || 26, 0xe8b24a, 0.35).setDepth(20);
+    this.tweens.add({ targets: ring, alpha: 0, scale: 2, duration: 300, onComplete: () => ring.destroy() });
   }
 
   private nearestEnemy(x: number, y: number, team: number, range: number) {
