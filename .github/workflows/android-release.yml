@@ -1,22 +1,68 @@
-name: android-release
+name: android-build
 on:
   workflow_dispatch:
-  push: { tags: ["v*"] }
+  push:
+    branches: [main, "feat/**"]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci && npm run build
-      - run: npx cap add android || true
-      - run: npx cap sync android
+        with:
+          node-version: 20
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
-      - name: Build signed APK
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build web game
+        run: npm run build
+      - name: Preserve native resources and regenerate Android platform
+        run: |
+          mkdir -p /tmp/mzk-res
+          cp -R android/app/src/main/res/. /tmp/mzk-res/
+          rm -rf android
+          npx cap add android
+          cp -R /tmp/mzk-res/. android/app/src/main/res/
+      - name: Configure landscape, splash and launcher icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          mkdir -p android/app/src/main/res/drawable
+          convert iiccoon.png -resize 512x512 -strip -define png:compression-level=9 android/app/src/main/res/drawable/splash_logo.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          p=Path("android/app/src/main/AndroidManifest.xml")
+          tree=ET.parse(p); root=tree.getroot()
+          ns="{http://schemas.android.com/apk/res/android}"
+          app=root.find("application")
+          app.set(ns+"usesCleartextTraffic","false")
+          for activity in app.findall("activity"):
+              if activity.get(ns+"name","").endswith("MainActivity"):
+                  activity.set(ns+"screenOrientation","landscape")
+                  activity.set(ns+"theme","@style/AppTheme.NoActionBarLaunch")
+          tree.write(p,encoding="utf-8",xml_declaration=True)
+          PY
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            mkdir -p "android/app/src/main/res/mipmap-$1"
+            convert iiccoon.png -resize "$2x$2" -strip "android/app/src/main/res/mipmap-$1/ic_launcher.png"
+            cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
+          done
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Build installable debug APK
         working-directory: android
-        run: ./gradlew assembleRelease -PKS_PASS=${{ secrets.KS_PASS }} -PKEY_ALIAS=${{ secrets.KEY_ALIAS }} -PKS_FILE=release.jks
+        run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: mazkiplay-apk, path: android/app/build/outputs/apk/release/*.apk }
+        with:
+          name: mazkiplay-nusantara-arena-0.2.1-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
