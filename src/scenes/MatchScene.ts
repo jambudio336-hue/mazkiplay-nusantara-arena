@@ -6,6 +6,7 @@ import { sb } from "../lib/supabase";
 import { Room } from "../lib/rt";
 import { audio } from "../lib/audio";
 import { announce } from "../lib/announcer";
+import { getLocalSkillLevel } from "../lib/localProgress";
 
 interface Unit {
   g: Phaser.GameObjects.Container;
@@ -45,7 +46,8 @@ export class MatchScene extends Phaser.Scene {
 
   create(data: any) {
     const hero = byId(data.heroId);
-    void this.loadSkillUpgrades(hero.id);
+    if (data?.offline) this.skillLevels = [0,1,2].map(i => getLocalSkillLevel(hero.id, i));
+    else void this.loadSkillUpgrades(hero.id);
     this.physics.world.setBounds(0, 0, W, H);
     this.cameras.main.setBounds(0, 0, W, H);
     this.add.rectangle(W / 2, H / 2, W, H, 0x12241c);
@@ -311,7 +313,7 @@ export class MatchScene extends Phaser.Scene {
       this.room = undefined;
     }
 
-    this.time.delayedCall(900, () => this.scene.start("Result", { win, kills: this.kills, deaths: this.deaths }));
+    this.time.delayedCall(900, () => this.scene.start("Result", { win, kills: this.kills, deaths: this.deaths, offline: !this.room }));
   }
 
   update(_t: number, delta: number) {
