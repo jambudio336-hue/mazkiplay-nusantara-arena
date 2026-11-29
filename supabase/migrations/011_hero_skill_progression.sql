@@ -8,6 +8,7 @@ create table if not exists public.hero_skill_upgrades (
   primary key (user_id, hero_id, skill_slot)
 );
 alter table public.hero_skill_upgrades enable row level security;
+grant select on public.hero_skill_upgrades to authenticated;
 drop policy if exists "read own skill upgrades" on public.hero_skill_upgrades;
 create policy "read own skill upgrades" on public.hero_skill_upgrades
   for select to authenticated using (auth.uid() = user_id);
