@@ -16,3 +16,4 @@ new Phaser.Game({
   physics: { default: "arcade", arcade: { debug: false } },
   scene: [BootScene, LobbyScene, HeroSelectScene, MatchScene, ResultScene, ShopScene, GachaScene, BoardScene],
 });
+if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("/sw.js");
