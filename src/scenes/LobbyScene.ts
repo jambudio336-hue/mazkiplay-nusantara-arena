@@ -62,7 +62,6 @@ export class LobbyScene extends Phaser.Scene {
         });
         if (room) {
           room.onReady = () => { window.alert("TEMAN TERHUBUNG! Pilih hero untuk mulai."); this.scene.start("HeroSelect", { offline: true, lanRoom: room }); };
-          if ((room as any).pc?.connectionState === "connected") this.scene.start("HeroSelect", { offline: true, lanRoom: room });
         }
       } else if (choice.trim().toUpperCase() === "JOIN") {
         const offer = window.prompt("Tempel kode OFFER dari host:");
