@@ -15,7 +15,8 @@ export class LobbyScene extends Phaser.Scene {
     this.add.text(w / 2, h * 0.18, "MAZKIplay", { fontSize: "52px", color: "#e8b24a", fontStyle: "bold" }).setOrigin(0.5);
     this.add.text(w / 2, h * 0.25, "NUSANTARA ARENA", { fontSize: "16px", color: "#7f9aa8" }).setOrigin(0.5);
 
-    const p = await profile();
+    let p = null;
+    try { p = await profile(); } catch { /* Lobi tetap bisa dimainkan saat layanan profil offline. */ }
     if (p) this.add.text(20, 18, `${p.username} · Coin ${p.coins} · Diamond ${p.diamonds}`, { fontSize: "13px", color: "#e8b24a" });
 
     const sound = this.add.text(w - 24, 20, audio.muted() ? "SUARA: MATI" : "SUARA: HIDUP", { fontSize: "12px", color: "#7f9aa8" })
@@ -50,23 +51,31 @@ export class LobbyScene extends Phaser.Scene {
     this.busy = true;
     const note = this.add.text(this.scale.width / 2, this.scale.height * 0.32, "MENCARI ARENA...", { fontSize: "13px", color: "#35d07f" }).setOrigin(0.5);
 
-    const { data } = await sb.functions.invoke("match-bot", { body: { heroId: HEROES[0].id } });
-    this.busy = false;
-    note.destroy();
-
-    if (data?.ok) this.scene.start("Match", { heroId: HEROES[0].id, matchId: data.matchId, botSlots: data.botSlots });
-    else this.add.text(this.scale.width / 2, this.scale.height * 0.32, "GAGAL, COBA LAGI", { fontSize: "13px", color: "#d9482f" }).setOrigin(0.5);
+    try {
+      const { data } = await sb.functions.invoke("match-bot", { body: { heroId: HEROES[0].id } });
+      if (data?.ok) this.scene.start("Match", { heroId: HEROES[0].id, matchId: data.matchId, botSlots: data.botSlots });
+      else note.setText("GAGAL MEMBUAT ARENA · COBA LAGI");
+    } catch {
+      note.setText("KONEKSI GAGAL · COBA LAGI");
+    } finally {
+      this.busy = false;
+      if (note.active) this.time.delayedCall(2200, () => note.destroy());
+    }
   }
 
   private async queue() {
-    if (!sb) return this.scene.start("Match", { heroId: HEROES[0].id });
-    const uid = (await sb.auth.getUser()).data.user?.id;
+    if (!sb) {
+      announce("lock");
+      return;
+    }
+    const client = sb;
+    const uid = (await client.auth.getUser()).data.user?.id;
     if (!uid) return announce("lock");
     this.add.text(this.scale.width / 2, this.scale.height * 0.32, "ANTRE...", { fontSize: "13px", color: "#35d07f" }).setOrigin(0.5).setName("q");
-    await sb.from("queue").upsert({ user_id: uid, hero_id: HEROES[0].id });
+    await client.from("queue").upsert({ user_id: uid, hero_id: HEROES[0].id });
     const t = this.time.addEvent({
       delay: 2500, loop: true, callback: async () => {
-        const { data } = await sb.functions.invoke("queue-join", { body: { heroId: HEROES[0].id } });
+        const { data } = await client.functions.invoke("queue-join", { body: { heroId: HEROES[0].id } });
         if (data?.state === "matched") { t.remove(); this.scene.start("Match", { heroId: HEROES[0].id, matchId: data.matchId }); }
       },
     });

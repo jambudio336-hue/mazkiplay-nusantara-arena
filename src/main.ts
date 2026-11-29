@@ -13,6 +13,7 @@ new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
   backgroundColor: "#0b1116",
+  render: { antialias: false, pixelArt: false, roundPixels: true, powerPreference: "low-power" },
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { debug: false } },
   scene: [BootScene, LobbyScene, HeroSelectScene, MatchScene, ResultScene, ShopScene, GachaScene, BoardScene],

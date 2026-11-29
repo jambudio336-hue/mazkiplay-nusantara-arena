@@ -7,6 +7,12 @@ let musicOn = false;
 
 const VOL_KEY = "mzk_vol";
 const MUTE_KEY = "mzk_mute";
+const readSetting = (key: string) => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const writeSetting = (key: string, value: string) => {
+  try { localStorage.setItem(key, value); } catch { /* Audio remains usable without persisted settings. */ }
+};
 
 export const audio = {
   unlocked: false,
@@ -15,28 +21,33 @@ export const audio = {
     if (this.unlocked) return;
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = audio.muted() ? 0 : audio.volume();
-    master.connect(ctx.destination);
-    ctx.resume();
-    this.unlocked = true;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = audio.muted() ? 0 : audio.volume();
+      master.connect(ctx.destination);
+      void ctx.resume().catch(() => undefined);
+      this.unlocked = true;
+    } catch {
+      ctx = null;
+      master = null;
+    }
   },
 
   volume() {
-    const v = Number(localStorage.getItem(VOL_KEY));
+    const v = Number(readSetting(VOL_KEY));
     return Number.isFinite(v) && v > 0 ? v : 0.6;
   },
   setVolume(v: number) {
-    localStorage.setItem(VOL_KEY, String(Math.min(1, Math.max(0, v))));
+    writeSetting(VOL_KEY, String(Math.min(1, Math.max(0, v))));
     if (master && !audio.muted()) master.gain.value = audio.volume();
   },
   muted() {
-    return localStorage.getItem(MUTE_KEY) === "1";
+    return readSetting(MUTE_KEY) === "1";
   },
   toggleMute() {
     const next = !audio.muted();
-    localStorage.setItem(MUTE_KEY, next ? "1" : "0");
+    writeSetting(MUTE_KEY, next ? "1" : "0");
     if (master) master.gain.value = next ? 0 : audio.volume();
     if (next) audio.stopMusic();
     else audio.startMusic();

@@ -25,8 +25,6 @@ export class BootScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor("#0b1116");
 
-    this.load.on("loaderror", () => {});
-
     const bg = this.add.rectangle(cx, h / 2, w, h, 0x0b1116);
     const art = this.add.image(cx, h * 0.42, "splashart").setAlpha(0);
     if (this.textures.exists("splashart")) {
@@ -79,7 +77,7 @@ export class BootScene extends Phaser.Scene {
     this.add.text(w - 18, h - 34, "MEMUAT PUSAKA...", { fontSize: "11px", color: "#4d6472" }).setOrigin(1, 0);
     this.add.text(w - 18, h - 20, "© 2026 Mazkiplay", { fontSize: "10px", color: "#3c4f5c" }).setOrigin(1, 0);
 
-    this.load.image("splashart", "/docs/art/keyart.png");
+    this.load.image("splashart", "/icons/icon-512.png");
     this.load.image("appicon", "/icons/icon-512.png");
     this.load.start();
 
@@ -106,7 +104,7 @@ export class BootScene extends Phaser.Scene {
       });
     });
 
-    SplashScreen.hide().catch(() => {});
+    void SplashScreen.hide().catch(() => undefined);
   }
 
   private finish() {

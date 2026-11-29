@@ -18,6 +18,11 @@ interface Unit {
   bar?: Phaser.GameObjects.Rectangle;
 }
 
+function createSessionId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `mzk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export class MatchScene extends Phaser.Scene {
   private me!: Unit;
   private units: Unit[] = [];
@@ -35,7 +40,7 @@ export class MatchScene extends Phaser.Scene {
   private lowWarn = 0;
   private matchId: string | null = null;
 
-  private meId = crypto.randomUUID();
+  private meId = createSessionId();
   private room?: Room;
   private netAcc = 0;
   private remoteSprites = new Map<string, Phaser.GameObjects.Container>();
@@ -267,11 +272,9 @@ export class MatchScene extends Phaser.Scene {
   private syncRemotes() {
     if (!this.room) return;
     for (const [id, r] of this.room.remotes) {
-      let c = this.remoteSprites.get(id);
-      if (!c) {
-        c = this.makeUnit(r.x, r.y, 1, 18, 0x6fa8d0).g;
-        this.remoteSprites.set(id, c);
-      }
+      const sprite = this.remoteSprites.get(id) ?? this.makeUnit(r.x, r.y, 1, 18, 0x6fa8d0).g;
+      this.remoteSprites.set(id, sprite);
+      const c = sprite;
       c.setAlpha(Phaser.Math.Clamp(r.hp / byId(r.hero).hp, 0.25, 1));
       this.tweens.add({ targets: c, x: r.x, y: r.y, duration: 90 });
     }
