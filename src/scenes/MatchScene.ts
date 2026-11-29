@@ -4,6 +4,8 @@ import { Hud } from "../ui/Hud";
 import { MINION_INTERVAL, W, H } from "../game/constants";
 import { sb } from "../lib/supabase";
 import { Room } from "../lib/rt";
+import { audio } from "../lib/audio";
+import { announce } from "../lib/announcer";
 
 interface Unit {
   g: Phaser.GameObjects.Container;
@@ -26,9 +28,11 @@ export class MatchScene extends Phaser.Scene {
   private stickKnob?: Phaser.GameObjects.Arc;
   private over = false;
   private timer = 0;
-  private minionAt = 0;
   private kills = 0;
   private deaths = 0;
+  private streak = 0;
+  private firstBlood = false;
+  private lowWarn = 0;
   private matchId: string | null = null;
 
   private meId = crypto.randomUUID();
@@ -36,9 +40,7 @@ export class MatchScene extends Phaser.Scene {
   private netAcc = 0;
   private remoteSprites = new Map<string, Phaser.GameObjects.Container>();
 
-  constructor() {
-    super("Match");
-  }
+  constructor() { super("Match"); }
 
   create(data: any) {
     const hero = byId(data.heroId);
@@ -53,12 +55,10 @@ export class MatchScene extends Phaser.Scene {
     this.spawnTower(W - 420, 420, 1);
 
     this.me = this.spawnHero(hero, 0, 250, H - 250, false);
-    for (let i = 0; i < 2; i++) this.spawnHero(HEROES[(i + 2) % HEROES.length], 0, 200, H - 380 - i * 90, true);
-    for (let i = 0; i < 3; i++) this.spawnHero(HEROES[(i + 3) % HEROES.length], 1, W - 220, 220 + i * 90, true);
+    this.spawnBots(data.botSlots);
 
     this.cameras.main.startFollow(this.me.g, true, 0.12, 0.12);
     this.cameras.main.zoom = 1;
-
     new Hud(this, hero.skills, (i) => this.cast(i));
 
     if (data.matchId) {
@@ -66,9 +66,7 @@ export class MatchScene extends Phaser.Scene {
       const room = new Room(data.matchId, this.meId);
       this.room = room;
       room.onChange = () => this.syncRemotes();
-      room.onHit = (p) => {
-        if (p.id === this.meId) this.damage(this.me, p.dmg);
-      };
+      room.onHit = (p) => { if (p.id === this.meId) this.damage(this.me, p.dmg); };
       room.join();
     }
 
@@ -78,13 +76,28 @@ export class MatchScene extends Phaser.Scene {
     this.add.text(20, 20, "", { fontSize: "16px", color: "#fff" }).setScrollFactor(0).setName("clock").setDepth(60);
     this.time.addEvent({ delay: MINION_INTERVAL, loop: true, callback: () => this.spawnWave() });
     this.spawnWave();
+    this.time.delayedCall(900, () => announce("welcome"));
 
     this.events.once("shutdown", () => {
       this.room?.leave();
       this.room = undefined;
       this.remoteSprites.forEach((c) => c.destroy());
       this.remoteSprites.clear();
+      audio.stopMusic();
     });
+  }
+
+  private spawnBots(slots?: { team: number; heroId: string }[]) {
+    if (slots?.length) {
+      slots.forEach((s, i) => {
+        const x = s.team === 0 ? 200 + i * 20 : W - 220 - i * 20;
+        const y = s.team === 0 ? H - 380 - i * 70 : 240 + i * 70;
+        this.spawnHero(byId(s.heroId), s.team, x, y, true);
+      });
+      return;
+    }
+    for (let i = 0; i < 2; i++) this.spawnHero(HEROES[(i + 2) % HEROES.length], 0, 200, H - 380 - i * 90, true);
+    for (let i = 0; i < 3; i++) this.spawnHero(HEROES[(i + 3) % HEROES.length], 1, W - 220, 220 + i * 90, true);
   }
 
   private drawLanes() {
@@ -95,9 +108,7 @@ export class MatchScene extends Phaser.Scene {
     g.fillTriangle(0, H, 260, H, W, 0);
     g.lineStyle(46, 0x6f6a4a, 0.9).lineBetween(0, H, W, 0);
     for (let i = 0; i < 26; i++) {
-      const x = Phaser.Math.Between(40, W - 40);
-      const y = Phaser.Math.Between(40, H - 40);
-      g.fillStyle(0x1f4a33, 1).fillCircle(x, y, Phaser.Math.Between(10, 26));
+      g.fillStyle(0x1f4a33, 1).fillCircle(Phaser.Math.Between(40, W - 40), Phaser.Math.Between(40, H - 40), Phaser.Math.Between(10, 26));
     }
   }
 
@@ -113,28 +124,20 @@ export class MatchScene extends Phaser.Scene {
 
   private spawnCore(x: number, y: number, team: number, color: number): Unit {
     const u = this.makeUnit(x, y, team, 34, color);
-    u.hp = u.maxHp = 4000;
-    u.team = team;
-    u.atk = 0;
+    u.hp = u.maxHp = 4000; u.team = team; u.atk = 0;
     this.units.push(u);
     return u;
   }
 
   private spawnTower(x: number, y: number, team: number) {
     const u = this.makeUnit(x, y, team, 22, 0x9a9a9a);
-    u.hp = u.maxHp = 2200;
-    u.team = team;
-    u.atk = 110;
+    u.hp = u.maxHp = 2200; u.team = team; u.atk = 110;
     this.units.push(u);
   }
 
   private spawnHero(hero: Hero, team: number, x: number, y: number, bot: boolean): Unit {
     const u = this.makeUnit(x, y, team, 18, hero.color);
-    u.hp = u.maxHp = hero.hp;
-    u.team = team;
-    u.atk = hero.atk;
-    u.hero = hero;
-    u.bot = bot;
+    u.hp = u.maxHp = hero.hp; u.team = team; u.atk = hero.atk; u.hero = hero; u.bot = bot;
     this.units.push(u);
     return u;
   }
@@ -143,25 +146,14 @@ export class MatchScene extends Phaser.Scene {
     for (const team of [0, 1]) {
       for (let i = 0; i < 3; i++) {
         const base = team === 0 ? { x: 200, y: H - 200 } : { x: W - 200, y: 200 };
-        const u = this.makeUnit(
-          base.x + Phaser.Math.Between(-40, 40),
-          base.y + Phaser.Math.Between(-40, 40),
-          team,
-          10,
-          0xcfc9a8,
-        );
-        u.hp = u.maxHp = 380;
-        u.team = team;
-        u.atk = 32;
-        u.bot = true;
+        const u = this.makeUnit(base.x + Phaser.Math.Between(-40, 40), base.y + Phaser.Math.Between(-40, 40), team, 10, 0xcfc9a8);
+        u.hp = u.maxHp = 380; u.team = team; u.atk = 32; u.bot = true;
         this.units.push(u);
       }
     }
   }
 
-  private setupKeys() {
-    this.keys = this.input.keyboard!.addKeys("W,A,S,D,ONE,TWO,THREE");
-  }
+  private setupKeys() { this.keys = this.input.keyboard!.addKeys("W,A,S,D,ONE,TWO,THREE"); }
 
   private setupStick() {
     const { width } = this.scale;
@@ -189,16 +181,11 @@ export class MatchScene extends Phaser.Scene {
     const sk = this.me.hero.skills[i];
     const dir = this.stick.lengthSq() > 0 ? this.stick.clone().normalize() : new Phaser.Math.Vector2(1, 0);
     const p = this.me.g;
+    audio.sfx("cast");
 
     if (sk.type === "dash") this.moveBy(this.me, dir.x * sk.range, dir.y * sk.range);
-    if (sk.type === "heal") {
-      this.me.hp = Math.min(this.me.maxHp, this.me.hp + sk.power);
-      return;
-    }
-    if (sk.type === "buff") {
-      this.me.atk += sk.power;
-      return;
-    }
+    if (sk.type === "heal") { this.me.hp = Math.min(this.me.maxHp, this.me.hp + sk.power); return; }
+    if (sk.type === "buff") { this.me.atk += sk.power; return; }
 
     const target = this.nearestEnemy(p.x + dir.x * 100, p.y + dir.y * 100, this.me.team, sk.range);
     if (target) {
@@ -214,15 +201,11 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private nearestEnemy(x: number, y: number, team: number, range: number) {
-    let best: Unit | null = null;
-    let bd = range;
+    let best: Unit | null = null, bd = range;
     for (const u of this.units) {
       if (u.team === team || u.hp <= 0) continue;
       const d = Phaser.Math.Distance.Between(x, y, u.g.x, u.g.y);
-      if (d < bd) {
-        bd = d;
-        best = u;
-      }
+      if (d < bd) { bd = d; best = u; }
     }
     return best;
   }
@@ -240,24 +223,42 @@ export class MatchScene extends Phaser.Scene {
   private damage(target: Unit, amount: number) {
     target.hp -= amount;
     if (target.bar) target.bar.width = Math.max(0, (target.hp / target.maxHp) * 36);
+    if (target.team !== this.me.team) audio.sfx("hit");
     if (target.hp <= 0) this.kill(target);
   }
 
   private kill(u: Unit) {
-    if (u === this.cores[0] || u === this.cores[1]) return this.end(u.team === 1 ? 0 : 1);
+    if (u === this.cores[0] || u === this.cores[1]) {
+      audio.sfx("core");
+      announce(u === this.cores[0] ? "core" : "victory", true);
+      return this.end(u.team === 1 ? 0 : 1);
+    }
+    if (u.bar && u.maxHp === 2200) { audio.sfx("tower"); announce("tower"); }
     u.hp = 0;
     u.g.setAlpha(0.25);
+
     if (u === this.me) {
       this.deaths++;
-      this.time.delayedCall(5000, () => {
-        u.hp = u.maxHp;
-        u.g.setAlpha(1);
-        u.g.setPosition(250, H - 250);
-      });
-    } else if (u.hero) {
+      this.streak = 0;
+      this.cameras.main.shake(180, 0.006);
+      this.time.delayedCall(5000, () => { u.hp = u.maxHp; u.g.setAlpha(1); u.g.setPosition(250, H - 250); });
+      return;
+    }
+
+    if (u.hero && u.team !== this.me.team) {
+      this.kills++;
+      this.streak++;
+      audio.sfx("kill");
+      if (!this.firstBlood) { this.firstBlood = true; announce("firstblood", true); }
+      else if (this.streak === 2) announce("double", true);
+      else if (this.streak === 3) announce("triple", true);
+      else if (this.streak === 4) announce("quad", true);
+      else if (this.streak >= 5) announce("penta", true);
+    }
+
+    if (u.hero) {
       this.time.delayedCall(6000, () => {
-        u.hp = u.maxHp;
-        u.g.setAlpha(1);
+        u.hp = u.maxHp; u.g.setAlpha(1);
         u.g.setPosition(u.team === 0 ? 200 : W - 200, u.team === 0 ? H - 300 : 300);
       });
     }
@@ -269,18 +270,13 @@ export class MatchScene extends Phaser.Scene {
       let c = this.remoteSprites.get(id);
       if (!c) {
         c = this.makeUnit(r.x, r.y, 1, 18, 0x6fa8d0).g;
-        c.setName(`remote_${id}`);
         this.remoteSprites.set(id, c);
       }
-      const max = byId(r.hero).hp;
-      c.setAlpha(Phaser.Math.Clamp(r.hp / max, 0.25, 1));
+      c.setAlpha(Phaser.Math.Clamp(r.hp / byId(r.hero).hp, 0.25, 1));
       this.tweens.add({ targets: c, x: r.x, y: r.y, duration: 90 });
     }
     for (const [id, c] of [...this.remoteSprites.entries()]) {
-      if (!this.room.remotes.has(id)) {
-        c.destroy();
-        this.remoteSprites.delete(id);
-      }
+      if (!this.room.remotes.has(id)) { c.destroy(); this.remoteSprites.delete(id); }
     }
   }
 
@@ -291,9 +287,7 @@ export class MatchScene extends Phaser.Scene {
 
     if (this.room) {
       const players = [{ userId: null, team: 0, kills: this.kills, deaths: this.deaths }];
-      sb?.functions
-        .invoke("match-end", { body: { matchId: this.matchId, winnerTeam: winner, players } })
-        .catch(() => {});
+      sb?.functions.invoke("match-end", { body: { matchId: this.matchId, winnerTeam: winner, players } }).catch(() => {});
       this.room.leave();
       this.room = undefined;
     }
@@ -306,8 +300,7 @@ export class MatchScene extends Phaser.Scene {
     this.timer += delta;
     (this.children.getByName("clock") as Phaser.GameObjects.Text | null)?.setText(`${Math.floor(this.timer / 1000)}s`);
 
-    let vx = this.stick.x;
-    let vy = this.stick.y;
+    let vx = this.stick.x, vy = this.stick.y;
     if (this.keys.A.isDown) vx -= 1;
     if (this.keys.D.isDown) vx += 1;
     if (this.keys.W.isDown) vy -= 1;
@@ -317,6 +310,12 @@ export class MatchScene extends Phaser.Scene {
       const v = new Phaser.Math.Vector2(vx, vy).normalize().scale(this.me.hero!.speed * (delta / 1000));
       (this.me.g.body as Phaser.Physics.Arcade.Body).reset(this.me.g.x + v.x, this.me.g.y + v.y);
       this.clamp(this.me);
+    }
+
+    if (this.me.hp > 0 && this.me.hp / this.me.maxHp < 0.25 && this.timer - this.lowWarn > 18000) {
+      this.lowWarn = this.timer;
+      audio.sfx("lowhp");
+      announce("lowhp");
     }
 
     if (this.room) {
