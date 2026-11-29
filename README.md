@@ -47,11 +47,13 @@ npm run build
 npx cap telemetry off
 npx cap add android       # pertama kali saja
 npx cap sync android
+npm run android:icon      # launcher PWA/Android dari iiccoon.png
 npm run android:version
 cd android
 ./gradlew assembleDebug
 ```
 
+Artwork `iiccoon.png` di root menjadi sumber ikon PWA dan launcher Android, termasuk adaptive icon.
 Workflow `android-release.yml` membuat APK release. Untuk signing, tambahkan GitHub Actions secrets `ANDROID_KEYSTORE_BASE64`, `KS_PASS`, dan `KEY_ALIAS`. Jangan commit file keystore, password, Supabase service-role key, atau `.env` ke repository.
 
 ## Backend online

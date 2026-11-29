@@ -1,6 +1,6 @@
 {
   "name": "mazkiplay-nusantara-arena",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "android:version": "node scripts/set-android-version.mjs"
+    "android:version": "node scripts/set-android-version.mjs",
+    "android:icon": "node scripts/generate-android-icons.mjs"
   },
   "dependencies": {
     "@capacitor/splash-screen": "^8.0.2",
@@ -19,6 +20,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "sharp": "^0.35.6",
     "typescript": "^5.5.0",
     "vite": "^8.4.0"
   }

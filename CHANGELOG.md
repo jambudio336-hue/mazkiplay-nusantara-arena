@@ -1,3 +1,9 @@
+## [0.2.1] - 2026-11-29
+### Changed
+- Mengganti ikon PWA, splash runtime, dan launcher Android dengan artwork orisinal `iiccoon.png` dari root repository.
+- Membuat ikon Android untuk seluruh density serta adaptive icon pada clean build lokal dan GitHub Actions.
+- Tidak mengubah fitur gameplay, akun, matchmaking, atau backend dibanding v0.2.0.
+
 ## [0.2.0] - 2026-11-29
 ### Fixed
 - Menambahkan dependency plugin Capacitor SplashScreen yang sebelumnya hilang sehingga clean build dapat berhasil.

@@ -10,6 +10,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
+      - name: Read application version
+        run: |
+          node -e 'console.log(`APP_VERSION=${JSON.parse(require("fs").readFileSync("package.json")).version}`)' >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: android-actions/setup-android@v3
@@ -21,6 +24,7 @@ jobs:
           npx cap telemetry off
           npx cap add android
           npx cap sync android
+          npm run android:icon
           npm run android:version
       - name: Prepare signing key
         if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.KS_PASS != '' && secrets.KEY_ALIAS != '' }}
@@ -45,10 +49,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.KS_PASS != '' && secrets.KEY_ALIAS != '' }}
         with:
-          name: mazkiplay-apk-v0.2.0-signed
+          name: mazkiplay-apk-v${{ env.APP_VERSION }}-signed
           path: android/app/build/outputs/apk/release/mazkiplay-release.apk
       - uses: actions/upload-artifact@v4
         if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' || secrets.KS_PASS == '' || secrets.KEY_ALIAS == '' }}
         with:
-          name: mazkiplay-apk-v0.2.0-unsigned
+          name: mazkiplay-apk-v${{ env.APP_VERSION }}-unsigned
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
