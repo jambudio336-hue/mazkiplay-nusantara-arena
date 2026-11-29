@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import { SplashScreen } from "@capacitor/splash-screen";
 
 const TIPS = [
   "Pusaka menentukan arah pertempuran. Pilih dengan bijak.",
@@ -19,15 +18,19 @@ export class BootScene extends Phaser.Scene {
 
   constructor() { super("Boot"); }
 
+  preload() {
+    this.load.image("splashart", "/docs/art/keyart.png");
+    this.load.image("appicon", "/icons/icon-512.png");
+  }
+
   create() {
     const { width: w, height: h } = this.scale;
     const cx = w / 2;
     this.cameras.main.setBackgroundColor("#0b1116");
 
-    const art = this.add.image(cx, h * 0.42, "splashart").setAlpha(0);
     if (this.textures.exists("splashart")) {
-      art.setAlpha(0.5);
-      const scale = Math.max(w / art.width, h / art.height);
+      const art = this.add.image(cx, h * 0.42, "splashart").setAlpha(0.5);
+      const scale = Math.max(w / Math.max(1, art.width), h / Math.max(1, art.height));
       art.setScale(scale);
     }
     this.add.rectangle(cx, h / 2, w, h, 0x0b1116, 0.45);
@@ -64,14 +67,9 @@ export class BootScene extends Phaser.Scene {
     }});
 
     this.add.text(18, h - 34, "MAZKIplay STUDIO", { fontSize: "11px", color: "#4d6472" });
-    this.add.text(18, h - 20, "Versi 0.2.1 · Nusantara Arena", { fontSize: "10px", color: "#3c4f5c" });
+    this.add.text(18, h - 20, "Versi 0.2.3 · Nusantara Arena", { fontSize: "10px", color: "#3c4f5c" });
     this.add.text(w - 18, h - 34, "MEMUAT PUSAKA...", { fontSize: "11px", color: "#4d6472" }).setOrigin(1, 0);
     this.add.text(w - 18, h - 20, "© 2026 Mazkiplay", { fontSize: "10px", color: "#3c4f5c" }).setOrigin(1, 0);
-
-    this.load.image("splashart", "/docs/art/keyart.png");
-    this.load.image("appicon", "/icons/icon-512.png");
-    this.load.on("loaderror", () => {});
-    this.load.start();
 
     const progress = { v: 0 };
     this.tweens.add({
@@ -95,7 +93,6 @@ export class BootScene extends Phaser.Scene {
         }
       });
     });
-    SplashScreen.hide().catch(() => {});
   }
 
   private finish() {
