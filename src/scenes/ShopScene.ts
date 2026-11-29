@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { HEROES } from "../data/heroes";
 import { SKINS } from "../data/skins";
 import { sb } from "../lib/supabase";
+import { buyLocalHero, buyLocalSkin, getLocalProgress, upgradeLocalSkill } from "../lib/localProgress";
 
 type ShopTab = "heroes" | "skins" | "upgrades";
 export class ShopScene extends Phaser.Scene {
@@ -22,7 +23,7 @@ export class ShopScene extends Phaser.Scene {
     this.render("heroes");
   }
   private async refreshBalance(){
-    if(!sb){this.balance?.setText("LOGIN UNTUK MENYIMPAN PROGRES");return;}
+    if(!sb){this.balance?.setText("COIN OFFLINE: "+getLocalProgress().coins.toLocaleString("id-ID"));return;}
     const {data:{user}}=await sb.auth.getUser();
     if(!user){this.balance?.setText("LOGIN UNTUK MENYIMPAN PROGRES");return;}
     const {data}=await sb.from("profiles").select("coins").eq("id",user.id).single();
@@ -41,7 +42,7 @@ export class ShopScene extends Phaser.Scene {
         hero.skills.forEach((skill,slot)=>{
           const b=this.add.text(x+cw/2,y+58+slot*42,`UPGRADE ${slot+1} · ${skill.name} · 500 × level²`,{fontSize:"10px",color:"#101820",backgroundColor:"#e8b24a",padding:{x:7,y:7}}).setOrigin(0.5).setInteractive();
           b.on("pointerdown",async()=>{
-            if(!sb){b.setText("LOGIN DIBUTUHKAN");return;}
+            if(!sb){const result=upgradeLocalSkill(hero.id,slot);b.setText(result==="ok"?"UPGRADE BERHASIL":result==="poor"?"COIN KURANG":result==="max"?"LEVEL MAKS":"HERO TERKUNCI");this.refreshBalance();return;}
             b.disableInteractive();b.setText("MEMPROSES...");
             const {data:{user}}=await sb.auth.getUser();
             if(!user){b.setText("LOGIN DULU");return;}
@@ -65,7 +66,7 @@ export class ShopScene extends Phaser.Scene {
       const label=tab==="heroes"?(item.free?"GRATIS":(item.priceCoin??8000).toLocaleString("id-ID")+" COIN"):(item.tier==="free"?"GRATIS":item.tier==="premium"?"PREMIUM":item.priceCoin.toLocaleString("id-ID")+" COIN");
       const btn=this.add.text(x+cw/2,y+ch-28,label,{fontSize:"12px",color:"#0b1116",backgroundColor:item.tier==="premium"?"#9b79d0":"#e8b24a",padding:{x:12,y:8}}).setOrigin(0.5).setInteractive();
       btn.on("pointerdown",async()=>{
-        if(!sb){btn.setText("LOGIN DIBUTUHKAN");return;}
+        if(!sb){const result=tab==="heroes"?buyLocalHero(item.id):buyLocalSkin(item.id);btn.setText(result==="ok"?"BERHASIL DIMILIKI":result==="owned"?"SUDAH DIMILIKI":result==="poor"?"COIN KURANG":result==="premium"?"SEGERA HADIR":"GAGAL");this.refreshBalance();return;}
         btn.disableInteractive();btn.setText("MEMPROSES...");
         const {data:{user}}=await sb.auth.getUser();if(!user){btn.setText("LOGIN DULU");return;}
         if(tab==="heroes"){
