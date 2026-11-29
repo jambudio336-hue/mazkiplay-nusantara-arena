@@ -5,6 +5,7 @@ import { HEROES } from "../data/heroes";
 import { audio } from "../lib/audio";
 import { announce } from "../lib/announcer";
 import { getLocalProgress } from "../lib/localProgress";
+import { LanRoom } from "../lib/lanRoom";
 
 export class LobbyScene extends Phaser.Scene {
   private busy = false;
@@ -35,7 +36,7 @@ export class LobbyScene extends Phaser.Scene {
 
     btn(h * 0.37, "LOGIN ONLINE (NANTI)", async () => { await loginGoogle(); });
     btn(h * 0.46, "SOLO VS KOMPUTER", () => this.scene.start("HeroSelect", { offline: true, bots: true }));
-    btn(h * 0.55, "MABAR HOTSPOT / LAN", () => this.add.text(w/2,h*0.32,"FITUR LAN SEDANG DISIAPKAN",{fontSize:"15px",color:"#e8b24a"}).setOrigin(0.5));
+    btn(h * 0.55, "MABAR HOTSPOT / LAN", () => { void this.openLanMenu(); });
     btn(h * 0.64, "LATIHAN OFFLINE", () => this.scene.start("HeroSelect", { offline: true, bots: true }));
     btn(h * 0.73, "SHOP HERO", () => this.scene.launch("Shop"));
     btn(h * 0.82, "GACHA PUSAKA", () => this.scene.launch("Gacha"));
@@ -44,6 +45,34 @@ export class LobbyScene extends Phaser.Scene {
     audio.unlock();
     audio.startMusic();
     announce("welcome", true);
+  }
+
+
+  private async openLanMenu() {
+    const choice = window.prompt("MABAR HOTSPOT\\nKetik HOST untuk membuat room atau JOIN untuk masuk room teman.");
+    if (!choice) return;
+    try {
+      if (choice.trim().toUpperCase() === "HOST") {
+        const { room, offer } = await LanRoom.createHost();
+        window.alert("KIRIM KODE ROOM INI KE TEMAN. Pastikan semua perangkat tersambung ke hotspot/Wi-Fi yang sama. Setelah teman mengirim jawaban, masukkan jawaban itu di prompt berikutnya.");
+        await new Promise<void>(resolve => {
+          const answer = window.prompt("SALIN KODE OFFER INI DAN KIRIM KE TEMAN:\\n\\n" + offer);
+          if (answer) { void room.acceptAnswer(answer).then(resolve).catch(e => { room.close(); window.alert(String(e)); resolve(); }); }
+          else { room.close(); resolve(); }
+        });
+        if (room) {
+          room.onReady = () => { window.alert("TEMAN TERHUBUNG! Pilih hero untuk mulai."); this.scene.start("HeroSelect", { offline: true, lanRoom: room }); };
+          if ((room as any).pc?.connectionState === "connected") this.scene.start("HeroSelect", { offline: true, lanRoom: room });
+        }
+      } else if (choice.trim().toUpperCase() === "JOIN") {
+        const offer = window.prompt("Tempel kode OFFER dari host:");
+        if (!offer) return;
+        const { room, answer } = await LanRoom.join(offer);
+        window.alert("KIRIM KODE ANSWER INI KE HOST. Tunggu host memasukkan jawaban dan koneksi terbentuk.");
+        window.prompt("SALIN KODE ANSWER INI KE HOST (teks juga bisa disalin dari sini):", answer);
+        room.onReady = () => { window.alert("TERHUBUNG KE HOST! Pilih hero untuk mulai."); this.scene.start("HeroSelect", { offline: true, lanRoom: room }); };
+      } else window.alert("Ketik HOST atau JOIN.");
+    } catch (e) { window.alert("Gagal membuat koneksi LAN: " + String(e)); }
   }
 
   private async vsBot() {
