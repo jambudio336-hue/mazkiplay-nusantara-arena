@@ -65,9 +65,11 @@ function startGame() {
 
 window.addEventListener("error", event => {
   console.error("[MZK] Runtime error:", event.error ?? event.message);
+  if (game) showStartupError(event.error ?? event.message);
 });
 window.addEventListener("unhandledrejection", event => {
   console.error("[MZK] Unhandled promise rejection:", event.reason);
+  if (game) showStartupError(event.reason ?? "Unhandled promise rejection");
 });
 
 if (document.readyState === "loading") {
