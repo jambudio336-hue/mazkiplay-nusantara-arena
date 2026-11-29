@@ -1,3 +1,5 @@
+import { createSafeId } from "./ids";
+
 export type LanPacket =
   | { type: "hello"; playerId: string; heroId: string; name: string }
   | { type: "state"; playerId: string; heroId: string; x: number; y: number; hp: number }
@@ -5,7 +7,7 @@ export type LanPacket =
   | { type: "leave"; playerId: string };
 
 export class LanRoom {
-  readonly playerId = crypto.randomUUID();
+  readonly playerId = createSafeId();
   readonly host: boolean;
   private pc: RTCPeerConnection;
   private channel?: RTCDataChannel;
