@@ -24,8 +24,14 @@ jobs:
       - name: Prepare compressed splash artwork and app icon
         run: |
           mkdir -p docs/art public/docs/art public/icons
-          if [ ! -f docs/art/keyart.png ] && [ -f 1795957284968.jpg ]; then
-            convert 1795957284968.jpg -resize 1080x1920^ -gravity center -extent 1080x1920 -colors 128 -strip -define png:compression-level=9 docs/art/keyart.png
+          if [ ! -f docs/art/keyart.png ]; then
+            git fetch origin main
+            if git cat-file -e origin/main:1795957284968.jpg 2>/dev/null; then
+              git show origin/main:1795957284968.jpg > /tmp/1795957284968.jpg
+              convert /tmp/1795957284968.jpg -resize 1080x1920^ -gravity center -extent 1080x1920 -colors 128 -strip -define png:compression-level=9 docs/art/keyart.png
+            elif [ -f 1795957284968.jpg ]; then
+              convert 1795957284968.jpg -resize 1080x1920^ -gravity center -extent 1080x1920 -colors 128 -strip -define png:compression-level=9 docs/art/keyart.png
+            fi
           fi
           if [ -f docs/art/keyart.png ]; then
             convert docs/art/keyart.png -resize 540x960^ -gravity center -extent 540x960 -colors 128 -strip -define png:compression-level=9 public/docs/art/keyart.png
