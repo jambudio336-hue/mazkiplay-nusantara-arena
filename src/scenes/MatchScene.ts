@@ -7,6 +7,7 @@ import { Room } from "../lib/rt";
 import { audio } from "../lib/audio";
 import { announce } from "../lib/announcer";
 import { getLocalSkillLevel } from "../lib/localProgress";
+import { LanRoom } from "../lib/lanRoom";
 
 interface Unit {
   g: Phaser.GameObjects.Container;
@@ -39,6 +40,10 @@ export class MatchScene extends Phaser.Scene {
 
   private meId = crypto.randomUUID();
   private room?: Room;
+  private lanRoom?: LanRoom;
+  private lanRemote?: Unit;
+  private lanRemoteId?: string;
+  private lanRemoteHeroId?: string;
   private netAcc = 0;
   private remoteSprites = new Map<string, Phaser.GameObjects.Container>();
 
@@ -58,8 +63,10 @@ export class MatchScene extends Phaser.Scene {
     this.spawnTower(420, H - 420, 0);
     this.spawnTower(W - 420, 420, 1);
 
-    this.me = this.spawnHero(hero, 0, 250, H - 250, false);
-    this.spawnBots(data.botSlots);
+    this.lanRoom = data.lanRoom as LanRoom | undefined;
+    const localTeam = this.lanRoom?.host === false ? 1 : 0;
+    this.me = this.spawnHero(hero, localTeam, localTeam === 0 ? 250 : W - 250, localTeam === 0 ? H - 250 : 250, false);
+    this.spawnBots(data.botSlots);\n    if (this.lanRoom) this.setupLan();
 
     this.cameras.main.startFollow(this.me.g, true, 0.12, 0.12);
     this.cameras.main.zoom = 1;
@@ -83,12 +90,39 @@ export class MatchScene extends Phaser.Scene {
     this.time.delayedCall(900, () => announce("welcome"));
 
     this.events.once("shutdown", () => {
-      this.room?.leave();
+      this.room?.leave();\n      this.lanRoom?.close();\n      this.lanRoom = undefined;
       this.room = undefined;
       this.remoteSprites.forEach((c) => c.destroy());
       this.remoteSprites.clear();
       audio.stopMusic();
     });
+  }
+
+
+  private setupLan() {
+    const room = this.lanRoom!;
+    room.onPacket = packet => {
+      if (packet.type === "hello") {
+        this.lanRemoteId = packet.playerId;
+        this.lanRemoteHeroId = packet.heroId;
+        if (!this.lanRemote) this.lanRemote = this.spawnHero(byId(packet.heroId), this.me.team === 0 ? 1 : 0, this.me.team === 0 ? W - 250 : 250, this.me.team === 0 ? 250 : H - 250, false);
+      } else if (packet.type === "state") {
+        this.lanRemoteId = packet.playerId;
+        this.lanRemoteHeroId = packet.heroId;
+        if (!this.lanRemote) this.lanRemote = this.spawnHero(byId(packet.heroId), this.me.team === 0 ? 1 : 0, packet.x, packet.y, false);
+        this.lanRemote.g.setPosition(packet.x, packet.y);
+        this.lanRemote.hp = Phaser.Math.Clamp(packet.hp, 0, this.lanRemote.maxHp);
+        this.lanRemote.g.setAlpha(this.lanRemote.hp > 0 ? 1 : 0.3);
+      } else if (packet.type === "hit" && packet.targetId === room.playerId) {
+        this.damage(this.me, packet.damage);
+      } else if (packet.type === "leave") {
+        this.lanRemote?.g.destroy(); this.lanRemote = undefined;
+      }
+    };
+    room.send({ type: "hello", playerId: room.playerId, heroId: this.me.hero!.id, name: "Player" });
+    room.onClose = () => {
+      this.add.text(this.scale.width / 2, 42, "KONEKSI TEMAN TERPUTUS", { fontSize: "14px", color: "#ff6b6b" }).setScrollFactor(0).setDepth(100);
+    };
   }
 
   private spawnBots(slots?: { team: number; heroId: string }[]) {
@@ -225,7 +259,7 @@ export class MatchScene extends Phaser.Scene {
 
   private nearestEnemy(x: number, y: number, team: number, range: number) {
     let best: Unit | null = null, bd = range;
-    for (const u of this.units) {
+    if (this.lanRoom) this.lanRoom.send({ type: "state", playerId: this.lanRoom.playerId, heroId: this.me.hero!.id, x: this.me.g.x, y: this.me.g.y, hp: this.me.hp });\n\n    for (const u of this.units) {
       if (u.team === team || u.hp <= 0) continue;
       const d = Phaser.Math.Distance.Between(x, y, u.g.x, u.g.y);
       if (d < bd) { bd = d; best = u; }
