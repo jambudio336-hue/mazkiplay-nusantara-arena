@@ -31,9 +31,29 @@ export const HEROES: Hero[] = [
 ];
 
 
+const kits: Record<string, [Skill, Skill, Skill]> = {
+ "raden-kian-santang":[s("Tapak Sancang","dash",6500,340,260),s("Pukulan Sancang","aoe",10000,390,180,150),s("Pedang Kian Santang","projectile",26000,760,520)],
+ "prabu-siliwangi":[s("Auman Maung","buff",14000,95,0),s("Cakar Pajajaran","aoe",9000,360,190,160),s("Maung Siliwangi","dash",28000,680,320)],
+ "si-pitung":[s("Langkah Seribu","dash",5000,280,320),s("Golok Betawi","projectile",7000,410,430),s("Pukulan Tujuh Penjuru","aoe",22000,690,210,180)],
+ "mak-lampir":[s("Kabut Gunung","aoe",8000,330,230,190),s("Panggil Arwah","projectile",6500,390,520),s("Kutukan Seribu Tahun","aoe",26000,820,260,230)],
+ "sunan-gresik":[s("Cahaya Maulana","heal",9000,520,260),s("Nasihat Maulana","buff",15000,110,0),s("Pendar Gresik","aoe",24000,520,240,200)],
+ "sunan-ampel":[s("Laku Utama","buff",12000,100,0),s("Benteng Ampel","heal",10000,480,260),s("Sembilan Cahaya","aoe",25000,560,250,200)],
+ "sunan-bonang":[s("Gema Bonang","aoe",7000,360,230,180),s("Nada Wali","projectile",6000,420,520),s("Resonansi Bonang","aoe",23000,780,280,220)],
+ "sunan-drajat":[s("Welas Asih","heal",8500,580,280),s("Tangan Drajat","buff",14000,120,0),s("Pancaran Drajat","aoe",24000,540,250,200)],
+ "sunan-kudus":[s("Benteng Menara","buff",13000,130,0),s("Keris Kudus","dash",7500,390,250),s("Tebasan Menara","aoe",24000,720,210,170)],
+ "sunan-giri":[s("Pendar Giri","projectile",5500,390,540),s("Gelombang Giri","aoe",9000,420,250,190),s("Cahaya Giri Kedaton","aoe",25000,790,280,220)],
+ "sunan-kalijaga":[s("Laku Rahayu","dash",5500,330,300),s("Keris Lurus","projectile",6500,430,480),s("Bayang Kalijaga","aoe",24000,760,220,190)],
+ "sunan-muria":[s("Angin Muria","projectile",5000,390,560),s("Panah Lereng","aoe",9500,420,320,170),s("Hujan Muria","aoe",24000,740,350,210)],
+ "sunan-gunung-jati":[s("Karomah Cirebon","heal",9000,540,280),s("Gelombang Cirebon","projectile",6500,410,500),s("Cahaya Gunung Jati","aoe",25000,720,270,220)],
+ "gajah-mada":[s("Sumpah Palapa","buff",14000,150,0),s("Keris Puputan","dash",7000,420,260),s("Amukti Palapa","aoe",26000,820,240,200)],
+ "hayam-wuruk":[s("Wibawa Raja","buff",13000,140,0),s("Cakra Wilwatikta","projectile",6500,440,520),s("Titah Majapahit","aoe",25000,780,280,230)],
+ "raden-wijaya":[s("Strategi Ranggalawe","dash",5500,360,300),s("Keris Singhasari","projectile",6500,450,480),s("Serangan Rimba","aoe",24000,760,220,190)],
+ "tribhuwana":[s("Ratu Pemberani","buff",13000,135,0),s("Keris Tribhuwana","dash",7000,420,250),s("Amarah Tribhuwana","aoe",25000,790,240,200)],
+ "mazkiplay":[s("Dominasi Nusantara","buff",18000,220,0),s("Gelombang Sang Pencipta","aoe",12000,900,320,260),s("MAZKIPLAY: KIAMAT ARENA","aoe",42000,1800,420,340)]
+};
 const extra = (id:string,name:string,role:string,weapon:string,passive:string,hp:number,atk:number,speed:number,color:number,faction:string,priceCoin:number):Hero => ({
- id,name,role,weapon,passive,hp,atk,speed,color,faction,priceCoin,
- skills:[s("Serangan Pusaka","dash",6500,300,230),s("Gelora Nusantara","aoe",9500,280,200,150),s("Warisan Leluhur","buff",24000,100,0)]
+ id,name,role,weapon,passive,hp,atk,speed,color,faction,priceCoin,exclusive:id==="mazkiplay",
+ skills:kits[id] ?? [s("Serangan Pusaka","dash",6500,300,230),s("Gelora Nusantara","aoe",9500,280,200,150),s("Warisan Leluhur","buff",24000,100,0)]
 });
 HEROES.push(
  extra("raden-kian-santang","Raden Kian Santang","fighter","Pedang Pusaka","Tapak Sancang",3300,165,225,0xc28b45,"Legenda Pajajaran",18000),
