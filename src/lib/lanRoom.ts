@@ -10,14 +10,16 @@ export class LanRoom {
   private pc: RTCPeerConnection;
   private channel?: RTCDataChannel;
   onPacket?: (packet: LanPacket) => void;
-  onReady?: () => void;
+  private readyCallback?: () => void;
+  set onReady(callback: (() => void) | undefined) { this.readyCallback = callback; if (this.connected) callback?.(); }
+  get onReady() { return this.readyCallback; }
   onClose?: () => void;
 
   private constructor(host: boolean, pc: RTCPeerConnection) {
     this.host = host; this.pc = pc;
     pc.ondatachannel = e => this.attach(e.channel);
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") this.onReady?.();
+      if (pc.connectionState === "connected") this.readyCallback?.();
       if (["failed", "closed", "disconnected"].includes(pc.connectionState)) this.onClose?.();
     };
   }
@@ -60,6 +62,7 @@ export class LanRoom {
     if (answer.type !== "answer" || !answer.sdp) throw new Error("Jawaban room tidak valid.");
     await this.pc.setRemoteDescription(answer);
   }
+  get connected() { return this.pc.connectionState === "connected" && this.channel?.readyState === "open"; }
   send(packet: LanPacket) {
     if (this.channel?.readyState === "open") this.channel.send(JSON.stringify(packet));
   }
