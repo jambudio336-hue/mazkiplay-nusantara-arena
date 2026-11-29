@@ -59,14 +59,15 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private async queue() {
-    if (!sb) return this.scene.start("Match", { heroId: HEROES[0].id });
-    const uid = (await sb.auth.getUser()).data.user?.id;
+    const client = sb;
+    if (!client) return this.scene.start("Match", { heroId: HEROES[0].id });
+    const uid = (await client.auth.getUser()).data.user?.id;
     if (!uid) return announce("lock");
     this.add.text(this.scale.width / 2, this.scale.height * 0.32, "ANTRE...", { fontSize: "13px", color: "#35d07f" }).setOrigin(0.5).setName("q");
-    await sb.from("queue").upsert({ user_id: uid, hero_id: HEROES[0].id });
+    // The Edge Function owns queue writes; never write matchmaking rows from the client.
     const t = this.time.addEvent({
       delay: 2500, loop: true, callback: async () => {
-        const { data } = await sb.functions.invoke("queue-join", { body: { heroId: HEROES[0].id } });
+        const { data } = await client.functions.invoke("queue-join", { body: { heroId: HEROES[0].id } });
         if (data?.state === "matched") { t.remove(); this.scene.start("Match", { heroId: HEROES[0].id, matchId: data.matchId }); }
       },
     });
