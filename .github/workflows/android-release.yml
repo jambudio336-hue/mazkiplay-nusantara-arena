@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "feat/**"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,7 +23,10 @@ jobs:
           sudo apt-get install -y imagemagick
       - name: Prepare compressed splash artwork and app icon
         run: |
-          mkdir -p public/docs/art public/icons
+          mkdir -p docs/art public/docs/art public/icons
+          if [ ! -f docs/art/keyart.png ] && [ -f 1795957284968.jpg ]; then
+            convert 1795957284968.jpg -resize 1080x1920^ -gravity center -extent 1080x1920 -colors 128 -strip -define png:compression-level=9 docs/art/keyart.png
+          fi
           if [ -f docs/art/keyart.png ]; then
             convert docs/art/keyart.png -resize 540x960^ -gravity center -extent 540x960 -colors 128 -strip -define png:compression-level=9 public/docs/art/keyart.png
           else
@@ -31,6 +34,15 @@ jobs:
           fi
           convert iiccoon.png -resize 512x512 -strip -define png:compression-level=9 public/icons/icon-512.png
           echo "Splash artwork size: $(stat -c%s public/docs/art/keyart.png) bytes"
+      - name: Commit normalized keyart asset
+        run: |
+          if [ -f docs/art/keyart.png ] && ! git ls-files --error-unmatch docs/art/keyart.png >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/art/keyart.png
+            git commit -m "assets: add normalized 1080x1920 keyart [skip ci]"
+            git push
+          fi
       - name: Install Node dependencies
         run: npm install --no-audit --no-fund
       - name: Build web game
@@ -71,7 +83,10 @@ jobs:
             cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
           done
       - name: Sync Capacitor Android
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          # Capacitor/plugin sync can recreate splash.png; retain the XML launch drawable only.
+          rm -f android/app/src/main/res/drawable/splash.png
       - name: Build installable debug APK
         working-directory: android
         run: ./gradlew assembleDebug
