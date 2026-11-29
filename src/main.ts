@@ -7,6 +7,7 @@ import { ResultScene } from "./scenes/ResultScene";
 import { ShopScene } from "./scenes/ShopScene";
 import { GachaScene } from "./scenes/GachaScene";
 import { BoardScene } from "./scenes/BoardScene";
+import { audio } from "./lib/audio";
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -16,4 +17,5 @@ new Phaser.Game({
   physics: { default: "arcade", arcade: { debug: false } },
   scene: [BootScene, LobbyScene, HeroSelectScene, MatchScene, ResultScene, ShopScene, GachaScene, BoardScene],
 });
-if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("/sw.js");
+
+document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
