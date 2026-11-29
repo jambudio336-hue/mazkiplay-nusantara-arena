@@ -122,7 +122,10 @@ export class MatchScene extends Phaser.Scene {
         this.lanRemote?.g.destroy(); this.lanRemote = undefined;
       }
     };
-    room.send({ type: "hello", playerId: room.playerId, heroId: this.me.hero!.id, name: "Player" });
+    // Send hello only after the data channel is open; the earlier pre-open send was dropped.
+    room.onReady = () => {
+      room.send({ type: "hello", playerId: room.playerId, heroId: this.me.hero!.id, name: "Player" });
+    };
     room.onClose = () => {
       this.add.text(this.scale.width / 2, 42, "KONEKSI TEMAN TERPUTUS", { fontSize: "14px", color: "#ff6b6b" }).setScrollFactor(0).setDepth(100);
     };
@@ -254,6 +257,9 @@ export class MatchScene extends Phaser.Scene {
         const tid = [...this.remoteSprites.entries()].find(([, sprite]) => sprite === target.g)?.[0];
         if (tid) this.room!.sendHit(tid, power);
       }
+      if (this.lanRoom && target === this.lanRemote && this.lanRemoteId) {
+        this.lanRoom.send({ type: "hit", targetId: this.lanRemoteId, damage: power });
+      }
     });
 
     const ring = this.add.circle(cx, cy, sk.radius || 26, 0xe8b24a, 0.35).setDepth(20);
@@ -262,8 +268,6 @@ export class MatchScene extends Phaser.Scene {
 
   private nearestEnemy(x: number, y: number, team: number, range: number) {
     let best: Unit | null = null, bd = range;
-    if (this.lanRoom) this.lanRoom.send({ type: "state", playerId: this.lanRoom.playerId, heroId: this.me.hero!.id, x: this.me.g.x, y: this.me.g.y, hp: this.me.hp });
-
     for (const u of this.units) {
       if (u.team === team || u.hp <= 0) continue;
       const d = Phaser.Math.Distance.Between(x, y, u.g.x, u.g.y);
@@ -378,11 +382,19 @@ export class MatchScene extends Phaser.Scene {
       announce("lowhp");
     }
 
-    if (this.room) {
-      this.netAcc += delta;
-      if (this.netAcc > 80) {
-        this.netAcc = 0;
-        this.room.sendPos(this.me.g.x, this.me.g.y, this.me.hp, this.me.hero!.id);
+    this.netAcc += delta;
+    if (this.netAcc >= 80) {
+      this.netAcc = 0;
+      if (this.room) this.room.sendPos(this.me.g.x, this.me.g.y, this.me.hp, this.me.hero!.id);
+      if (this.lanRoom?.connected) {
+        this.lanRoom.send({
+          type: "state",
+          playerId: this.lanRoom.playerId,
+          heroId: this.me.hero!.id,
+          x: this.me.g.x,
+          y: this.me.g.y,
+          hp: this.me.hp,
+        });
       }
     }
 
