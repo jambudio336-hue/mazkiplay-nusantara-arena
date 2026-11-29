@@ -4,6 +4,7 @@ import { profile, sb } from "../lib/supabase";
 import { HEROES } from "../data/heroes";
 import { audio } from "../lib/audio";
 import { announce } from "../lib/announcer";
+import { getLocalProgress } from "../lib/localProgress";
 
 export class LobbyScene extends Phaser.Scene {
   private busy = false;
@@ -16,7 +17,8 @@ export class LobbyScene extends Phaser.Scene {
     this.add.text(w / 2, h * 0.25, "NUSANTARA ARENA", { fontSize: "16px", color: "#7f9aa8" }).setOrigin(0.5);
 
     const p = await profile();
-    if (p) this.add.text(20, 18, `${p.username} · Coin ${p.coins} · Diamond ${p.diamonds}`, { fontSize: "13px", color: "#e8b24a" });
+    const local = getLocalProgress();
+    this.add.text(20, 18, p ? `${p.username} · Coin ${p.coins} · Diamond ${p.diamonds}` : `OFFLINE · COIN ${local.coins} · ${local.wins}/${local.matches} MENANG`, { fontSize: "13px", color: "#e8b24a" });
 
     const sound = this.add.text(w - 24, 20, audio.muted() ? "SUARA: MATI" : "SUARA: HIDUP", { fontSize: "12px", color: "#7f9aa8" })
       .setOrigin(1, 0).setInteractive().on("pointerdown", () => {
@@ -31,10 +33,10 @@ export class LobbyScene extends Phaser.Scene {
       this.add.text(w / 2, y, text, { fontSize: "16px", color: "#0b1116", backgroundColor: "#e8b24a", padding: { x: 22, y: 11 }, fixedWidth: 280, align: "center" })
         .setOrigin(0.5).setInteractive().on("pointerdown", () => { audio.unlock(); audio.sfx("tap"); cb(); });
 
-    btn(h * 0.37, "MASUK GOOGLE", async () => { await loginGoogle(); });
-    btn(h * 0.46, "MABAR VS KOMPUTER", () => this.vsBot());
-    btn(h * 0.55, "MABAR ONLINE (6 PEMAIN)", () => this.queue());
-    btn(h * 0.64, "MAIN OFFLINE (BOT)", () => this.scene.start("HeroSelect", { offline: true }));
+    btn(h * 0.37, "LOGIN ONLINE (NANTI)", async () => { await loginGoogle(); });
+    btn(h * 0.46, "SOLO VS KOMPUTER", () => this.scene.start("HeroSelect", { offline: true, bots: true }));
+    btn(h * 0.55, "MABAR HOTSPOT / LAN", () => this.add.text(w/2,h*0.32,"FITUR LAN SEDANG DISIAPKAN",{fontSize:"15px",color:"#e8b24a"}).setOrigin(0.5));
+    btn(h * 0.64, "LATIHAN OFFLINE", () => this.scene.start("HeroSelect", { offline: true, bots: true }));
     btn(h * 0.73, "SHOP HERO", () => this.scene.launch("Shop"));
     btn(h * 0.82, "GACHA PUSAKA", () => this.scene.launch("Gacha"));
     btn(h * 0.91, "LEADERBOARD", () => this.scene.launch("Board"));
