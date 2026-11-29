@@ -1,7 +1,8 @@
-# Changelog
-## [0.1.0] - 2026-11-29
+## [0.2.0] - 2026-11-29
 ### Added
-- Match 3v3 map Nusantara, 6 hero, bot AI, minion wave, tower, core
-- Login Google via Supabase Auth
-- Reward server-side, ledger, RLS, guard currency
-- CI dan workflow build APK
+- Antre mabar 3v3 via queue + Edge Function, presence & sinkron posisi realtime
+- Shop hero server-side, gacha pity 40, daily claim
+- Leaderboard MMR, service worker offline
+- Ikon aplikasi, signing release, ProGuard
+### Security
+- rate limit per aksi, harga divalidasi server, grant hero atomik
