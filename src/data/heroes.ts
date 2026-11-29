@@ -3,6 +3,7 @@ export interface Skill { name: string; type: SkillType; cd: number; power: numbe
 export interface Hero {
   id: string; name: string; role: string; weapon: string; passive: string;
   hp: number; atk: number; speed: number; color: number; skills: [Skill, Skill, Skill];
+  faction?: string; priceCoin?: number; free?: boolean; exclusive?: boolean; lore?: string;
 }
 
 const s = (name: string, type: SkillType, cd: number, power: number, range: number, radius = 0): Skill =>
