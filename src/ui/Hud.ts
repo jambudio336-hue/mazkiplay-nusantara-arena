@@ -5,6 +5,7 @@ export class Hud {
   private cd: number[] = [0, 0, 0];
   private btn: Phaser.GameObjects.Rectangle[] = [];
   private label: Phaser.GameObjects.Text[] = [];
+  private net?: Phaser.GameObjects.Text;
 
   constructor(private scene: Phaser.Scene, skills: Skill[], onCast: (i: number) => void) {
     const { width, height } = scene.scale;
@@ -16,8 +17,11 @@ export class Hud {
       r.on("pointerdown", () => { if (this.cd[i] <= 0) { this.cd[i] = sk.cd; onCast(i); } });
       this.btn.push(r); this.label.push(c);
     });
+    this.net = scene.add.text(20, 44, "", { fontSize: "12px", color: "#7f9aa8" }).setScrollFactor(0).setDepth(60);
     scene.events.on("update", this.tick, this);
   }
+
+  setNet(t: string) { this.net?.setText(t); }
 
   private tick(_t: number, d: number) {
     this.cd.forEach((v, i) => {
